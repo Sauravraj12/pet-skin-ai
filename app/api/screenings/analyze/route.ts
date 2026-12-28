@@ -169,11 +169,56 @@ export async function POST(request: Request) {
       screeningId,
       persisted,
       result,
+      publicScreening: {
+        petType: result.petSpecies.toLowerCase(),
+        symptoms: result.visibleIndicators.map((indicator) => indicator.label),
+        riskLevel: result.overallRisk === "GREEN" ? "green" : result.overallRisk === "YELLOW" ? "yellow" : "red",
+        observations: result.visibleIndicators.map((indicator) => indicator.label),
+        recommendation: result.recommendations.join(" "),
+        disclaimer: result.disclaimer,
+      },
       recommendations: getRecommendedProducts(result),
     });
   } catch (error) {
     if (error instanceof Error && error.message === "PET_PHOTO_REJECTED") {
       return jsonError(wrongPhotoMessage, 422, "NOT_A_PET_PHOTO");
+    }
+
+    if (error instanceof Error && error.message.toLowerCase().includes("not configured")) {
+      return jsonError(
+        "Live photo screening is not configured. Set GEMINI_API_KEY and AI_PROVIDER=gemini, or configure optional OpenAI credentials.",
+        503,
+        "VISION_NOT_CONFIGURED",
+      );
+    }
+
+    if (error instanceof Error && error.message.includes("GEMINI_QUOTA_EXHAUSTED")) {
+      return jsonError(
+        "Gemini's free quota or request limit was reached. Please wait and retry later; no screening result was generated.",
+        429,
+        "VISION_QUOTA_EXHAUSTED",
+      );
+    }
+
+    if (error instanceof Error && error.message.includes("VISION_AUTH_FAILED")) {
+      return jsonError("The configured vision provider rejected its credentials.", 502, "VISION_AUTH_FAILED");
+    }
+
+    if (error instanceof Error && error.message.includes("VISION_TIMEOUT")) {
+      return jsonError("The vision provider timed out. Please retry.", 504, "VISION_TIMEOUT");
+    }
+
+    const providerError = error instanceof Error ? error.message.toLowerCase() : "";
+    if (
+      providerError.includes("no credits remaining")
+      || providerError.includes("insufficient_quota")
+      || providerError.includes("billing")
+    ) {
+      return jsonError(
+        "Live photo screening cannot run because the configured AI account has no available credits or billing/quota is not enabled.",
+        503,
+        "VISION_BILLING_REQUIRED",
+      );
     }
 
     console.error("[screenings/analyze] Vision request failed", error instanceof Error ? error.message : "unknown error");

@@ -10,7 +10,7 @@ This project is a mobile-first pet skin screening MVP for dog and cat owners. It
 - Pet profile capture for name, species, and optional metadata
 - Camera / gallery image upload with client-side compression
 - Image validation and quality feedback
-- AI-like screening flow with mock provider fallback
+- Live OpenAI-compatible vision screening without a mock fallback in the production screening API
 - Green / Yellow / Red result reporting
 - Product suggestion matching based on indicators
 - Product click tracking and redirect flow
@@ -51,17 +51,18 @@ The app uses a Next.js App Router structure with a service-layer design:
 
 ## Environment Variables
 
-Copy .env.example to .env and add your values:
+Copy .env.example to `.env.local` and add server-approved values:
 
 - DATABASE_URL
 - DIRECT_URL
 - AI_API_KEY
 - AI_PROVIDER
-- STORAGE_PROVIDER
-- STORAGE_BUCKET
-- STORAGE_API_KEY
+- AI_API_URL
+- AI_MODEL
 - NEXT_PUBLIC_APP_URL
+- SCREENING_TOKEN_SECRET
 - ADMIN_SECRET
+- LINE credentials when LINE LIFF is configured
 
 ## Database Setup
 
@@ -79,7 +80,9 @@ npx prisma migrate dev --name init
 
 ## AI Provider Setup
 
-Real screenings require an OpenAI-compatible Chat Completions vision endpoint. Copy `.env.example` to `.env.local`, set `AI_PROVIDER=vision_api`, and add a valid `AI_API_KEY` (or use `OPENAI_API_KEY`). `AI_API_URL` is optional for OpenAI; for another compatible provider, set it to the API base URL (for example, `https://api.example.com/v1`). A full `/chat/completions` URL is also accepted. `AI_MODEL` defaults to `gpt-4o`. The endpoint must accept image data URLs and JSON-object responses. Restart the dev server after changing environment variables. Pet-photo classification runs before skin analysis; no live result is generated when the provider is unconfigured or unavailable.
+Gemini is the default live provider. Copy `.env.example` to `.env.local`, set `AI_PROVIDER=gemini`, and configure server-only `GEMINI_API_KEY`. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. Google account/project free-tier eligibility and quotas are account- and region-dependent; if quota is exhausted, the app displays an error and does not generate a mock result.
+
+OpenAI remains optional: set `AI_PROVIDER=openai` (or legacy `vision_api`) and configure `AI_API_KEY`/`OPENAI_API_KEY`. `AI_API_URL` is optional for OpenAI and `AI_MODEL` defaults to `gpt-4o`. Restart the dev server after changing environment variables.
 
 The `/demo` scenarios use deterministic mock reports for presentation only. The mock provider is never used by the real upload-and-screen flow.
 

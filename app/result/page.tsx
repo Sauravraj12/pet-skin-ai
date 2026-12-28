@@ -2,8 +2,8 @@
 
 import { AlertTriangle, CheckCircle2, ShieldAlert, Stethoscope } from "lucide-react";
 import Link from "next/link";
-import { Suspense, useSyncExternalStore } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useState, useSyncExternalStore } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getMockAnalysisResult, type DemoScenario } from "@/lib/ai/mockProvider";
 import { HIGH_RISK_RECOMMENDATIONS } from "@/lib/ai/riskEngine";
 import { getRecommendedProducts, type ProductRecommendation } from "@/lib/recommendation/recommendationEngine";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/screenings/clientHistory";
 import type { AnalysisResult } from "@/lib/validation/schemas";
 import { addToCart } from "@/lib/storefront";
+import { educationResources } from "@/lib/educationResources";
 
 export default function ResultPage() {
   return (
@@ -25,7 +26,10 @@ export default function ResultPage() {
 }
 
 function ResultContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const [cartStatus, setCartStatus] = useState("");
+  const [buyStatus, setBuyStatus] = useState("");
   const history = useSyncExternalStore(
     subscribeToScreeningHistory,
     getScreeningHistorySnapshot,
@@ -59,7 +63,7 @@ function ResultContent() {
     ? hydrated && !screening ? "This screening report is not available on this device. Start a new screening or open a saved report from history." : ""
     : !demoResult ? "No screening report was selected." : "";
 
-  const handleProductClick = (productId: string) => {
+  const handleProductClick = async (productId: string) => {
     recordProductClick(screeningId, productId);
     const payload = JSON.stringify({
       screeningSessionId: screeningId,
@@ -67,17 +71,42 @@ function ResultContent() {
       source: "screening_report",
       referrer: window.location.pathname,
     });
-
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon("/api/analytics/product-click", new Blob([payload], { type: "application/json" }));
-    } else {
-      void fetch("/api/analytics/product-click", {
+    try {
+      const response = await fetch("/api/analytics/product-click", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: payload,
-        keepalive: true,
       });
+      return response.ok;
+    } catch {
+      return false;
     }
+  };
+
+  const handleBuyClick = async (product: ProductRecommendation) => {
+    setBuyStatus("Recording click...");
+    const tracked = await handleProductClick(product.id);
+    const isInternal = product.purchaseUrl.startsWith("/");
+    if (!tracked && isInternal) {
+      setBuyStatus("Tracking unavailable; opening product page.");
+      router.push(product.purchaseUrl);
+      return;
+    }
+    if (!tracked) {
+      setBuyStatus("Purchase click could not be tracked. Please try again later.");
+      return;
+    }
+    setBuyStatus("");
+    if (isInternal) {
+      router.push(product.purchaseUrl);
+    } else {
+      window.location.assign(product.purchaseUrl);
+    }
+  };
+
+  const handleAddToCart = (product: ProductRecommendation) => {
+    addToCart(product.id);
+    setCartStatus(`${product.name} added to cart.`);
   };
 
   if (loading) return <LoadingState />;
@@ -168,6 +197,30 @@ function ResultContent() {
       ) : null}
 
       <section className="mt-6 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+        <h2 className="text-lg font-bold">Educational resources</h2>
+        <p className="mt-2 text-xs text-slate-500">
+          These links are provided for general education and do not imply endorsement or partnership.
+        </p>
+        <div className="mt-4 space-y-3">
+          {educationResources.map((resource) => (
+            <a
+              key={resource.url}
+              href={resource.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block rounded-2xl bg-slate-50 p-3"
+            >
+              <span className="font-semibold text-[#0F766E]">{resource.name}</span>
+              <span className="mt-1 block text-xs text-slate-600">{resource.description}</span>
+            </a>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-slate-500">
+          Screened at {screening?.createdAt ? new Date(screening.createdAt).toLocaleString() : "this session"}.
+        </p>
+      </section>
+
+      <section className="mt-6 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <h2 className="text-lg font-bold">Recommended products</h2>
         {recommendations.length ? (
           <div className="mt-4 space-y-3">
@@ -184,13 +237,15 @@ function ResultContent() {
                     {product.sponsored ? <p className="mt-1 text-xs font-semibold text-amber-700">Sponsored or affiliate recommendation</p> : null}
                     {product.warnings ? <p className="mt-1 text-xs text-slate-500">Safety: {product.warnings}</p> : null}
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <button type="button" onClick={() => { handleProductClick(product.id); addToCart(product.id); }} className="inline-flex rounded-full bg-[#0F766E] px-3 py-2 text-xs font-medium text-white">Add to cart</button>
-                      <Link href={product.purchaseUrl} onClick={() => handleProductClick(product.id)} className="inline-flex rounded-full border border-[#0F766E] px-3 py-2 text-xs font-medium text-[#0F766E]">View & buy</Link>
+                      <button type="button" onClick={() => handleAddToCart(product)} className="inline-flex rounded-full bg-[#0F766E] px-3 py-2 text-xs font-medium text-white">Add to cart</button>
+                      <button type="button" onClick={() => void handleBuyClick(product)} className="inline-flex rounded-full border border-[#0F766E] px-3 py-2 text-xs font-medium text-[#0F766E]">View & buy</button>
                     </div>
                   </div>
                 </div>
               </div>
             ))}
+            {cartStatus ? <p role="status" className="rounded-xl bg-[#ECFDF5] p-3 text-sm font-medium text-[#0F766E]">{cartStatus}</p> : null}
+            {buyStatus ? <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm text-slate-700">{buyStatus}</p> : null}
           </div>
         ) : (
           <p className="mt-3 text-sm text-slate-600">{result.overallRisk === "RED" ? "Please consult a veterinarian; supplements are not a substitute for medical care." : "No suitable product recommendations are available at this time."}</p>

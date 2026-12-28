@@ -25,7 +25,6 @@ export default function CheckPage() {
   const [consent, setConsent] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
-  const [showDemoLink, setShowDemoLink] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | "">("");
   const [validatingPhoto, setValidatingPhoto] = useState(false);
   const [photoValidated, setPhotoValidated] = useState(false);
@@ -51,7 +50,6 @@ export default function CheckPage() {
   const validatePetPhoto = async (selectedFile: File) => {
     const requestId = ++validationRequestRef.current;
     setError("");
-    setShowDemoLink(false);
     setPhotoValidated(false);
     setValidatingPhoto(true);
 
@@ -69,9 +67,20 @@ export default function CheckPage() {
 
       if (requestId !== validationRequestRef.current) return;
       if (!response.ok || !payload.success || !payload.validation?.valid) {
+        if (payload.code === "VISION_NOT_CONFIGURED") {
+          setError("Live photo screening needs setup: configure GEMINI_API_KEY and AI_PROVIDER=gemini, or optional OpenAI credentials.");
+          return;
+        }
+        if (payload.code === "VISION_BILLING_REQUIRED") {
+          setError("Live photo screening cannot run because the configured AI account has no available credits or billing/quota is not enabled.");
+          return;
+        }
+        if (payload.code === "VISION_QUOTA_EXHAUSTED") {
+          setError("Gemini's free quota or request limit was reached. Please wait and retry later; no screening result was generated.");
+          return;
+        }
         if (payload.code === "VISION_UNAVAILABLE") {
-          setError("Live photo screening is unavailable right now. You can explore a sample result in the demo.");
-          setShowDemoLink(true);
+          setError("Live photo screening is unavailable right now. Please try again later.");
           return;
         }
         setError(payload.message || "We couldn't validate this photo. Please try another clear pet photo.");
@@ -95,7 +104,6 @@ export default function CheckPage() {
 
   const handleFileChange = async (selectedFile: File | null) => {
     setError("");
-    setShowDemoLink(false);
     if (!selectedFile) return;
 
     clearPhoto();
@@ -144,7 +152,6 @@ export default function CheckPage() {
     submissionLockRef.current = true;
     setSubmitting(true);
     setError("");
-    setShowDemoLink(false);
     try {
       const form = new FormData();
       form.set("mode", "analyze");
@@ -168,9 +175,26 @@ export default function CheckPage() {
       };
 
       if (!response.ok || !payload.success || !payload.screeningId || !payload.result) {
+        if (payload.code === "VISION_NOT_CONFIGURED") {
+          setError("Live photo screening needs setup: configure GEMINI_API_KEY and AI_PROVIDER=gemini, or optional OpenAI credentials.");
+          submissionLockRef.current = false;
+          setSubmitting(false);
+          return;
+        }
+        if (payload.code === "VISION_BILLING_REQUIRED") {
+          setError("Live photo screening cannot run because the configured AI account has no available credits or billing/quota is not enabled.");
+          submissionLockRef.current = false;
+          setSubmitting(false);
+          return;
+        }
+        if (payload.code === "VISION_QUOTA_EXHAUSTED") {
+          setError("Gemini's free quota or request limit was reached. Please wait and retry later; no screening result was generated.");
+          submissionLockRef.current = false;
+          setSubmitting(false);
+          return;
+        }
         if (payload.code === "VISION_UNAVAILABLE") {
-          setError("Live photo screening is unavailable right now. You can explore a sample result in the demo.");
-          setShowDemoLink(true);
+          setError("Live photo screening is unavailable right now. Please try again later.");
           submissionLockRef.current = false;
           setSubmitting(false);
           return;
@@ -328,15 +352,10 @@ export default function CheckPage() {
 
             {error ? (
               <div
-                role={showDemoLink ? "status" : "alert"}
-                className={`mt-3 rounded-2xl p-3 text-sm ${showDemoLink ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-700"}`}
+                role="alert"
+                className="mt-3 rounded-2xl bg-red-50 p-3 text-sm text-red-700"
               >
                 <p>{error}</p>
-                {showDemoLink ? (
-                  <Link href="/demo" className="mt-2 inline-flex font-semibold text-[#0F766E] underline">
-                    View sample demo
-                  </Link>
-                ) : null}
               </div>
             ) : null}
             {file && !photoValidated && !validatingPhoto && error && !error.includes("wrong photo") ? (
