@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { getDatabase } from "@/lib/db";
+import { getFallbackProductClickCount } from "@/lib/analytics/clickTracker";
 
 export async function GET(request: Request) {
   if (!isAdminAuthorized(request)) {
@@ -9,9 +10,21 @@ export async function GET(request: Request) {
 
   if (!(process.env.DATABASE_URL || process.env.DIRECT_URL)) {
     return NextResponse.json({
-      success: false,
-      message: "Database analytics are unavailable. Configure DATABASE_URL or DIRECT_URL.",
-    }, { status: 503 });
+      totalMembers: 0,
+      totalScreenings: 0,
+      green: 0,
+      yellow: 0,
+      red: 0,
+      unable: 0,
+      productClicks: getFallbackProductClickCount(),
+      clickThroughRate: 0,
+      activeThisMonth: 0,
+      clinics: 0,
+      veterinarians: 0,
+      followUpsCompleted: 0,
+      screeningsByDay: [],
+      storage: "fallback",
+    });
   }
 
   try {
@@ -38,6 +51,9 @@ export async function GET(request: Request) {
       where: { screeningDate: { gte: start } },
       select: { screeningDate: true },
     });
+    const fallbackProductClicks = getFallbackProductClickCount();
+    const visibleProductClicks = productClicks + fallbackProductClicks;
+    const visibleScreeningCount = totalScreenings;
     const screeningsByDay = Array.from({ length: 30 }, (_, index) => {
       const day = new Date(start);
       day.setHours(0, 0, 0, 0);
@@ -56,8 +72,8 @@ export async function GET(request: Request) {
       yellow,
       red,
       unable,
-      productClicks,
-      clickThroughRate: totalScreenings ? productClicks / totalScreenings : 0,
+      productClicks: visibleProductClicks,
+      clickThroughRate: visibleScreeningCount ? visibleProductClicks / visibleScreeningCount : 0,
       activeThisMonth,
       clinics,
       veterinarians,

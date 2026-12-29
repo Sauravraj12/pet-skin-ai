@@ -35,6 +35,9 @@ export function SiteFooter() {
               <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300">
                 AI-assisted skin monitoring for early signs of irritation, redness, and unusual patterns.
               </p>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-300">
+                Supplement recommendations: Dr. Zhang&apos;s Happy Farm
+              </p>
             </div>
 
             <div>

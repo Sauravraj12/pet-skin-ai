@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getRecommendedProducts } from "./recommendationEngine";
+import { getRecommendedProducts, productCatalog } from "./recommendationEngine";
 import type { AnalysisResult } from "../validation/schemas";
 
 function result(overrides: Partial<AnalysisResult> = {}): AnalysisResult {
@@ -65,4 +65,10 @@ test("green recommendations use general-care catalog tags", () => {
   const products = getRecommendedProducts(result({ overallRisk: "GREEN" }));
   assert.ok(products.length > 0);
   assert.ok(products.every((product) => product.id === "prod_functional_egg_roll"));
+});
+
+test("recommended supplements have real retailer purchase destinations", () => {
+  for (const product of productCatalog) {
+    assert.match(product.purchaseUrl, /^https:\/\/(www\.)?(chewy|amazon)\.com\//);
+  }
 });

@@ -12,8 +12,9 @@ This project is a mobile-first pet skin screening MVP for dog and cat owners. It
 - Image validation and quality feedback
 - Live OpenAI-compatible vision screening without a mock fallback in the production screening API
 - Green / Yellow / Red result reporting
-- Product suggestion matching based on indicators
-- Product click tracking and redirect flow
+- Product and supplement suggestion matching based on indicators
+- Dr. Zhang’s Happy Farm supplement attribution
+- Product click tracking and redirect flow, with an in-memory fallback when PostgreSQL is not configured
 - Screening history and report review
 - Admin analytics dashboard and table
 - Privacy consent and disclaimer messaging

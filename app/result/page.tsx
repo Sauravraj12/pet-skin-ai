@@ -221,7 +221,10 @@ function ResultContent() {
       </section>
 
       <section className="mt-6 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <h2 className="text-lg font-bold">Recommended products</h2>
+        <h2 className="text-lg font-bold">Recommended supplements</h2>
+        <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#0F766E]">
+          Recommended from Dr. Zhang&apos;s Happy Farm
+        </p>
         {recommendations.length ? (
           <div className="mt-4 space-y-3">
             {recommendations.map((product) => (

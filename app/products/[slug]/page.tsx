@@ -33,6 +33,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ slug: 
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0F766E]">{product.category}</p>
           <h1 className="mt-2 text-3xl font-black">{product.name}</h1>
+          <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#0F766E]">
+            Dr. Zhang&apos;s Happy Farm supplement selection
+          </p>
           <p className="mt-3 text-sm leading-7 text-slate-600">{product.description}</p>
           <ul className="mt-5 space-y-2">
             {product.features.map((feature) => (
@@ -54,8 +57,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ slug: 
               Add to cart
             </button>
             <Link
-              href="/cart"
-              onClick={() => addToCart(product.id)}
+              href={product.purchaseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="flex-1 rounded-full border border-[#0F766E] px-5 py-3 text-center text-sm font-semibold text-[#0F766E]"
             >
               Buy now

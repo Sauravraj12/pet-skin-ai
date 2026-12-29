@@ -2,14 +2,26 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { productClickSchema } from "@/lib/validation/schemas";
 import { getDatabase } from "@/lib/db";
+import { recordFallbackProductClick } from "@/lib/analytics/clickTracker";
 
 export async function POST(request: Request) {
   try {
     const body = productClickSchema.parse(await request.json());
     if (!process.env.DATABASE_URL && !process.env.DIRECT_URL) {
+      const recorded = recordFallbackProductClick({
+        ...body,
+        userAgent: body.userAgent || request.headers.get("user-agent"),
+        referrer: body.referrer || request.headers.get("referer"),
+      });
       return NextResponse.json(
-        { success: false, code: "DATABASE_NOT_CONFIGURED", message: "Purchase tracking is unavailable because the database is not configured." },
-        { status: 503 },
+        {
+          ...body,
+          timestamp: recorded.timestamp,
+          success: true,
+          persisted: false,
+          storage: "fallback",
+        },
+        { status: 200 },
       );
     }
 
@@ -28,9 +40,20 @@ export async function POST(request: Request) {
       persisted = true;
     } catch (error) {
       console.error("[analytics/product-click] Database write failed", error instanceof Error ? error.message : "unknown error");
+      const recorded = recordFallbackProductClick({
+        ...body,
+        userAgent: body.userAgent || request.headers.get("user-agent"),
+        referrer: body.referrer || request.headers.get("referer"),
+      });
       return NextResponse.json(
-        { success: false, code: "DATABASE_UNAVAILABLE", message: "The purchase click could not be tracked. Please try again later." },
-        { status: 503 },
+        {
+          ...body,
+          timestamp: recorded.timestamp,
+          success: true,
+          persisted: false,
+          storage: "fallback",
+        },
+        { status: 200 },
       );
     }
 
